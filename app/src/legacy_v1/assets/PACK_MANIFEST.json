@@ -1,0 +1,194 @@
+{
+  "version": 1,
+  "maxChunkBytes": 8388608,
+  "packs": [
+    {
+      "id": "01_sdk",
+      "title": "Android SDK 36 Platform (android.jar)",
+      "reassembleTo": "android-36/android.jar",
+      "reassembledSha256": "d9eb9da824d9e247a352f570f01e1169e725b2954bca9e283a71786c59b59f9a",
+      "libraries": [
+        "android:platform:36"
+      ],
+      "chunks": [
+        {
+          "file": "toolchain_pack_01_sdk_part1.bin",
+          "sizeBytes": 8388608,
+          "sha256": "b58d733be9c14993d321d403f0e17c72c05e899ecc8c73aac4a9a7d8ebaad7d5"
+        },
+        {
+          "file": "toolchain_pack_01_sdk_part2.bin",
+          "sizeBytes": 8388608,
+          "sha256": "b2c86bd0e9134eb7056e5a8ddb8ef3dfa42c734c28a45b35afa689ba1b9854f7"
+        },
+        {
+          "file": "toolchain_pack_01_sdk_part3.bin",
+          "sizeBytes": 8388608,
+          "sha256": "382fd016197b591aff221259a00045e924ccf0742bfbde4524ab84f4bbe19dfc"
+        },
+        {
+          "file": "toolchain_pack_01_sdk_part4.bin",
+          "sizeBytes": 2602202,
+          "sha256": "ad0642ca87d132948c0c7524233280e665831163d872b3d49f669d1eb429da67"
+        }
+      ]
+    },
+    {
+      "id": "02_kotlin_coroutines",
+      "title": "Kotlin Stdlib & Coroutines",
+      "reassembleTo": "libs/02_kotlin_coroutines.zip",
+      "reassembledSha256": "03eece74196b976e6e2f9eac9e346038b4721bcb3a3e8101e99fa502f8179e50",
+      "libraries": [
+        "org.jetbrains.kotlin:kotlin-stdlib:2.4.21",
+        "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.9.0",
+        "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2"
+      ],
+      "chunks": [
+        {
+          "file": "toolchain_pack_02_kotlin_coroutines.zip",
+          "sizeBytes": 3087252,
+          "sha256": "03eece74196b976e6e2f9eac9e346038b4721bcb3a3e8101e99fa502f8179e50"
+        }
+      ]
+    },
+    {
+      "id": "03_compose_runtime_ui",
+      "title": "Compose Runtime & UI Core",
+      "reassembleTo": "libs/03_compose_runtime_ui.zip",
+      "reassembledSha256": "e87a7fde196a294981f927c5a34af603eb3edb1c30b8ea65182125eac938b9f2",
+      "libraries": [
+        "androidx.compose.runtime:runtime-android:1.7.2",
+        "androidx.compose.runtime:runtime-saveable-android:1.7.2",
+        "androidx.compose.ui:ui-android:1.7.2",
+        "androidx.compose.ui:ui-graphics-android:1.7.2",
+        "androidx.compose.ui:ui-text-android:1.7.2",
+        "androidx.compose.ui:ui-unit-android:1.7.2",
+        "androidx.compose.ui:ui-geometry-android:1.7.2",
+        "androidx.compose.ui:ui-util-android:1.7.2"
+      ],
+      "chunks": [
+        {
+          "file": "toolchain_pack_03_compose_runtime_ui.zip",
+          "sizeBytes": 5344992,
+          "sha256": "e87a7fde196a294981f927c5a34af603eb3edb1c30b8ea65182125eac938b9f2"
+        }
+      ]
+    },
+    {
+      "id": "04_compose_foundation",
+      "title": "Compose Foundation & Animation",
+      "reassembleTo": "libs/04_compose_foundation.zip",
+      "reassembledSha256": "e3206257d9a3d072ca94ee4cdf50334ce224d1d144c55e39bd6f13beeb3736ea",
+      "libraries": [
+        "androidx.compose.foundation:foundation-android:1.7.2",
+        "androidx.compose.foundation:foundation-layout-android:1.7.2",
+        "androidx.compose.animation:animation-android:1.7.2",
+        "androidx.activity:activity-compose:1.10.1"
+      ],
+      "chunks": [
+        {
+          "file": "toolchain_pack_04_compose_foundation.zip",
+          "sizeBytes": 4826362,
+          "sha256": "e3206257d9a3d072ca94ee4cdf50334ce224d1d144c55e39bd6f13beeb3736ea"
+        }
+      ]
+    },
+    {
+      "id": "05_compose_material3_icons",
+      "title": "Compose Material 3 & Icons",
+      "reassembleTo": "libs/05_compose_material3_icons.zip",
+      "reassembledSha256": "8e9a40cc090ac727690c0fe724702f5d81b8bd4917ac806d4ebdceb0cd945842",
+      "libraries": [
+        "androidx.compose.material3:material3-android:1.4.0",
+        "androidx.compose.material:material-icons-core-android:1.7.8",
+        "androidx.compose.material:material-ripple-android:1.7.0"
+      ],
+      "chunks": [
+        {
+          "file": "toolchain_pack_05_compose_material3_icons.zip",
+          "sizeBytes": 4874531,
+          "sha256": "8e9a40cc090ac727690c0fe724702f5d81b8bd4917ac806d4ebdceb0cd945842"
+        }
+      ]
+    },
+    {
+      "id": "06_compose_icons_extended",
+      "title": "Compose Extended Icons",
+      "reassembleTo": "libs/06_compose_icons_extended.zip",
+      "reassembledSha256": "9ac71facab889ec01b2fc6bb2be35e45c0fa9aac7b0ec8801dc098f55e0e1a13",
+      "libraries": [
+        "androidx.compose.material:material-icons-extended-android:1.7.8"
+      ],
+      "chunks": [
+        {
+          "file": "toolchain_pack_06_compose_icons_extended_part1.bin",
+          "sizeBytes": 8388608,
+          "sha256": "76c01488c10e21dd18286cf49a54b764968b421ad8ba4eab936674401b32e0ac"
+        },
+        {
+          "file": "toolchain_pack_06_compose_icons_extended_part2.bin",
+          "sizeBytes": 8388608,
+          "sha256": "fbc425e47c3df630e827ede869f734e7a9250eee8221f012e104a71033f2deb6"
+        },
+        {
+          "file": "toolchain_pack_06_compose_icons_extended_part3.bin",
+          "sizeBytes": 8388608,
+          "sha256": "9fb49b58869a8bbc17c4032504c780c0d6ecd8c2a035c56a849114d7aa56a527"
+        },
+        {
+          "file": "toolchain_pack_06_compose_icons_extended_part4.bin",
+          "sizeBytes": 8388608,
+          "sha256": "db1695be1e30b2152f00f676489fe234f0fcda0e0cd4ed48e745e0b26d199819"
+        },
+        {
+          "file": "toolchain_pack_06_compose_icons_extended_part5.bin",
+          "sizeBytes": 2165549,
+          "sha256": "b1ff219dc85bcbb6ccb8786a3600a58052d4c2df35e7d3f11ade74412b8b58e8"
+        }
+      ]
+    },
+    {
+      "id": "07_network_retrofit_okhttp",
+      "title": "Retrofit, OkHttp, Okio & Moshi",
+      "reassembleTo": "libs/07_network_retrofit_okhttp.zip",
+      "reassembledSha256": "e90f486360ed44d22dfb2ae095813791bbd7191c82e0ad72b78a8faf38bd792f",
+      "libraries": [
+        "com.squareup.retrofit2:retrofit:2.12.0",
+        "com.squareup.retrofit2:converter-moshi:2.12.0",
+        "com.squareup.okhttp3:okhttp:4.12.0",
+        "com.squareup.okhttp3:logging-interceptor:4.10.0",
+        "com.squareup.okio:okio-jvm:3.9.0",
+        "com.squareup.moshi:moshi-kotlin:1.15.2"
+      ],
+      "chunks": [
+        {
+          "file": "toolchain_pack_07_network_retrofit_okhttp.zip",
+          "sizeBytes": 1270487,
+          "sha256": "e90f486360ed44d22dfb2ae095813791bbd7191c82e0ad72b78a8faf38bd792f"
+        }
+      ]
+    },
+    {
+      "id": "08_room_dagger_hilt",
+      "title": "Room Database, SQLite & Dagger/Inject",
+      "reassembleTo": "libs/08_room_dagger_hilt.zip",
+      "reassembledSha256": "c5370b534c3a8bb8065632b82c77d3f36239970a6de0ae29eb6112ce4a1f2bd4",
+      "libraries": [
+        "androidx.room:room-common-jvm:2.7.0",
+        "androidx.room:room-runtime-android:2.7.0",
+        "androidx.room:room-ktx:2.7.0",
+        "androidx.sqlite:sqlite-android:2.5.0",
+        "com.google.dagger:dagger:2.57.2",
+        "javax.inject:javax.inject:1",
+        "androidx.core:core-ktx:1.18.0"
+      ],
+      "chunks": [
+        {
+          "file": "toolchain_pack_08_room_dagger_hilt.zip",
+          "sizeBytes": 897639,
+          "sha256": "c5370b534c3a8bb8065632b82c77d3f36239970a6de0ae29eb6112ce4a1f2bd4"
+        }
+      ]
+    }
+  ]
+}

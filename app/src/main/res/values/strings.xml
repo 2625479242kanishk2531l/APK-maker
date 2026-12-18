@@ -1,0 +1,36 @@
+<resources>
+    <string name="app_name">ZIP2APK Builder</string>
+    <string name="app_subtitle">Offline Android Kotlin ZIP Compiler</string>
+    <string name="offline_badge">100% OFFLINE • ON-DEVICE</string>
+    <string name="select_zip_file">Select ZIP File</string>
+    <string name="change_zip_file">Change ZIP</string>
+    <string name="no_zip_selected">No Android project ZIP selected yet</string>
+    <string name="start_apk">START APK</string>
+    <string name="building_apk">BUILDING…</string>
+    <string name="build_progress_title">Build Progress</string>
+    <string name="build_status_title">Build Status</string>
+    <string name="result_section_title">Result</string>
+    <string name="result_screen_title">Build Output</string>
+    <string name="diagnostics_screen_title">Local Build Engine</string>
+    <string name="download_apk">Download APK</string>
+    <string name="download_debug_apk">Download Debug APK</string>
+    <string name="download_release_apk">Download Release APK</string>
+    <string name="download_outputs_zip">Download APK Folder (.zip)</string>
+    <string name="share_outputs_zip">Share Folder ZIP</string>
+    <string name="install_apk">Install APK</string>
+    <string name="open_install_settings">Allow Install Unknown Apps</string>
+    <string name="launch_installed_app">Launch Installed App</string>
+    <string name="share_apk">Share APK</string>
+    <string name="build_again">Build Again</string>
+    <string name="view_last_result">Open Result Screen</string>
+    <string name="open_diagnostics">Engine Diagnostics</string>
+    <string name="import_toolchain_pack">Import Offline Toolchain Pack</string>
+    <string name="cd_app_logo">ZIP2APK Builder emblem</string>
+    <string name="cd_back_button">Navigate back</string>
+    <string name="cd_diagnostics_button">Open local build engine diagnostics</string>
+    <string name="cd_clear_zip">Clear selected ZIP file</string>
+    <string name="status_idle_message">Select an Android Kotlin, Java, or Gradle project ZIP to validate, inspect, and build locally.</string>
+    <string name="error_invalid_zip">The selected file is not a valid or readable ZIP archive.</string>
+    <string name="error_zip_slip">Blocked unsafe archive entry attempting path traversal.</string>
+    <string name="error_unsupported_web_zip">Web/HTML project detected. ZIP2APK Builder compiles Android Kotlin/Java Gradle projects only—Web-to-APK packaging is disabled.</string>
+</resources>

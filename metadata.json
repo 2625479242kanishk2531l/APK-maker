@@ -1,0 +1,6 @@
+{
+  "name": "ZIP2APK Builder",
+  "description": "Offline Android Kotlin/Java ZIP-to-APK builder with secure ZIP extraction, project inspection, local signing, and on-device toolchain diagnostics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

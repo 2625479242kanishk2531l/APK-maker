@@ -1,0 +1,2 @@
+0f3c0a173ded13270ffea6b0c0b27208aa7cdcf8aa3c02bc4cd6ecb78bfc203d  ZIP2APK-Builder.apk
+7340476b1ed80df67997c0fe9e3cae4c12f55afddce88b8bb2e4f386891a1208  apksigner_verify.txt
