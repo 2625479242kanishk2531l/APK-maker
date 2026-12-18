@@ -5,6 +5,13 @@ on:
     branches: [main]
   workflow_dispatch:
 
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -27,8 +34,14 @@ jobs:
 
       - name: Create signing keystores
         run: |
-          keytool -genkeypair -keystore debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-          keytool -genkeypair -keystore my-upload-key.jks -storepass "$STORE_PASSWORD" -keypass "$KEY_PASSWORD" -alias upload -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=ZIP2APK Upload,O=ZIP2APK,C=IN"
+          keytool -genkeypair -keystore debug.keystore \
+            -storepass android -keypass android -alias androiddebugkey \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+          keytool -genkeypair -keystore my-upload-key.jks \
+            -storepass "$STORE_PASSWORD" -keypass "$KEY_PASSWORD" -alias upload \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=ZIP2APK Upload,O=ZIP2APK,C=IN"
 
       - name: Build debug and release APKs
         run: |
