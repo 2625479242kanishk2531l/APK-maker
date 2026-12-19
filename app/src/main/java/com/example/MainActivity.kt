@@ -19,6 +19,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.example.engine.build.ResultBundlePackager
 import com.example.model.BuildArtifact
 import com.example.ui.Zip2ApkViewModel
 import com.example.ui.navigation.Routes
@@ -76,6 +77,16 @@ fun Zip2ApkApp(
         }
     }
 
+    val createAabLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/octet-stream")
+    ) { destUri ->
+        val artifact = pendingExportArtifact
+        pendingExportArtifact = null
+        if (destUri != null && artifact != null) {
+            viewModel.exportArtifactToUri(artifact, destUri)
+        }
+    }
+
     val createBundleZipLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/zip")
     ) { destUri ->
@@ -125,6 +136,7 @@ fun Zip2ApkApp(
                         launchSingleTop = true
                     }
                 },
+                onUpdateBuildOptions = viewModel::updateBuildOptions,
                 onSnackbarDismissed = viewModel::clearSnackbar
             )
         }
@@ -147,12 +159,15 @@ fun Zip2ApkApp(
                 },
                 onDownloadArtifact = { artifact ->
                     pendingExportArtifact = artifact
-                    createArtifactLauncher.launch(artifact.fileName)
+                    if (artifact.variant == com.example.model.ArtifactVariant.RELEASE_AAB) {
+                        createAabLauncher.launch(artifact.fileName)
+                    } else {
+                        createArtifactLauncher.launch(artifact.fileName)
+                    }
                 },
                 onDownloadOutputsZip = { result ->
                     pendingExportBundle = result
-                    val base = result.sourceZipName.removeSuffix(".zip")
-                    createBundleZipLauncher.launch("${base}_APK_Outputs.zip")
+                    createBundleZipLauncher.launch("${ResultBundlePackager.buildOutputsFolderName(result)}.zip")
                 },
                 onShareArtifact = { artifact ->
                     viewModel.buildShareIntent(artifact)?.let { shareIntent ->

@@ -1,0 +1,190 @@
+name: Build Android APK & AAB
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build Signed APK & AAB
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      # NOTE: Intentionally does NOT use android-actions/setup-android (it crashes on runner updates).
+      # ubuntu-latest already ships the Android SDK at ANDROID_HOME / ANDROID_SDK_ROOT.
+      - name: Verify pre-installed Android SDK
+        shell: bash
+        run: |
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "Using Android SDK at: $SDK_DIR"
+          test -d "$SDK_DIR" || { echo "Android SDK directory not found at $SDK_DIR"; exit 1; }
+          echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
+          ls -la "$SDK_DIR/platforms" || true
+          ls -la "$SDK_DIR/build-tools" || true
+
+      - name: Ensure debug keystore
+        shell: bash
+        run: |
+          if [ ! -f debug.keystore ]; then
+            if [ -f debug.keystore.base64 ]; then
+              base64 -d debug.keystore.base64 > debug.keystore
+              echo "Restored debug.keystore from debug.keystore.base64"
+            else
+              keytool -genkeypair -v \
+                -keystore debug.keystore \
+                -storepass android \
+                -alias androiddebugkey \
+                -keypass android \
+                -keyalg RSA \
+                -keysize 2048 \
+                -validity 10000 \
+                -dname "CN=Android Debug,O=Android,C=US"
+              echo "Generated fresh debug.keystore"
+            fi
+          fi
+
+      # Restore persistent upload keystore from GitHub Actions cache so updates install cleanly
+      # with the same signing certificate across workflow runs.
+      - name: Restore cached upload keystore
+        id: keystore_cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .keystore-cache
+          key: android-upload-keystore-v1-${{ github.repository }}
+
+      # PRODUCTION PLAY STORE RELEASES: Configure UPLOAD_KEYSTORE_BASE64, STORE_PASSWORD,
+      # and KEY_PASSWORD in repository GitHub Secrets (Settings -> Secrets and variables -> Actions).
+      # No keystore password is ever hardcoded in this workflow; when secrets are absent, a random
+      # CI password is generated once and persisted inside the private Actions cache.
+      - name: Prepare upload signing keystore (secrets > cache > generate once)
+        id: prepare_keystore
+        shell: bash
+        env:
+          SECRET_KEYSTORE_B64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
+          SECRET_STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          SECRET_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          mkdir -p .keystore-cache
+          KEYSTORE_FILE="${{ github.workspace }}/my-upload-key.jks"
+          CACHED_JKS=".keystore-cache/my-upload-key.jks"
+          CACHED_ENV=".keystore-cache/upload-keystore.env"
+          CREATED_NEW="false"
+
+          if [ -n "$SECRET_KEYSTORE_B64" ] && [ -n "$SECRET_STORE_PASSWORD" ] && [ -n "$SECRET_KEY_PASSWORD" ]; then
+            echo "$SECRET_KEYSTORE_B64" | base64 -d > "$KEYSTORE_FILE"
+            STORE_PW="$SECRET_STORE_PASSWORD"
+            KEY_PW="$SECRET_KEY_PASSWORD"
+            echo "Loaded upload keystore from GitHub Secrets."
+          elif [ -f "$CACHED_JKS" ] && [ -s "$CACHED_JKS" ] && [ -f "$CACHED_ENV" ]; then
+            cp "$CACHED_JKS" "$KEYSTORE_FILE"
+            # shellcheck source=/dev/null
+            source "$CACHED_ENV"
+            echo "Reused cached upload keystore (.keystore-cache/my-upload-key.jks)."
+          else
+            STORE_PW="$(openssl rand -base64 24 | tr -dc 'A-Za-z0-9' | head -c 24)"
+            KEY_PW="$STORE_PW"
+            keytool -genkeypair -v \
+              -storetype PKCS12 \
+              -keystore "$KEYSTORE_FILE" \
+              -alias upload \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 9125 \
+              -storepass "$STORE_PW" \
+              -keypass "$KEY_PW" \
+              -dname "CN=ZIP2APK Upload Key,O=ZIP2APK,C=US"
+            cp "$KEYSTORE_FILE" "$CACHED_JKS"
+            printf 'STORE_PW=%q\nKEY_PW=%q\n' "$STORE_PW" "$KEY_PW" > "$CACHED_ENV"
+            chmod 600 "$CACHED_ENV" "$CACHED_JKS"
+            CREATED_NEW="true"
+            echo "Generated initial persistent upload keystore (will be saved to cache)."
+          fi
+
+          echo "::add-mask::$STORE_PW"
+          echo "::add-mask::$KEY_PW"
+          echo "KEYSTORE_PATH=$KEYSTORE_FILE" >> "$GITHUB_ENV"
+          echo "STORE_PASSWORD=$STORE_PW" >> "$GITHUB_ENV"
+          echo "KEY_PASSWORD=$KEY_PW" >> "$GITHUB_ENV"
+          echo "created_new=$CREATED_NEW" >> "$GITHUB_OUTPUT"
+
+          echo "Upload keystore SHA-256 fingerprint:"
+          keytool -list -v -keystore "$KEYSTORE_FILE" -alias upload -storepass "$STORE_PW" | grep -E "Alias name:|SHA256:" || true
+
+      - name: Save newly generated upload keystore to cache
+        if: steps.prepare_keystore.outputs.created_new == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .keystore-cache
+          key: android-upload-keystore-v1-${{ github.repository }}
+
+      - name: Make gradlew executable
+        run: chmod +x gradlew
+
+      - name: Build Debug APK, Release APK, and Release AAB
+        shell: bash
+        run: |
+          ./gradlew --no-daemon --stacktrace \
+            :app:assembleDebug \
+            :app:assembleRelease \
+            :app:bundleRelease
+
+      - name: Verify APK and AAB signatures & collect outputs
+        shell: bash
+        run: |
+          mkdir -p ci_outputs
+          cp app/build/outputs/apk/debug/*.apk ci_outputs/
+          cp app/build/outputs/apk/release/*.apk ci_outputs/
+          cp app/build/outputs/bundle/release/*.aab ci_outputs/
+
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1 || true)"
+          if [ -n "$APKSIGNER" ]; then
+            for apk in ci_outputs/*.apk; do
+              echo "=== apksigner verify: $apk ==="
+              "$APKSIGNER" verify --verbose --print-certs "$apk" | tee -a ci_outputs/apksigner_verify.txt
+            done
+          else
+            echo "WARNING: apksigner binary not found under $ANDROID_HOME/build-tools"
+          fi
+
+          for aab in ci_outputs/*.aab; do
+            echo "=== jarsigner verify: $aab ==="
+            jarsigner -verify "$aab" | tee -a ci_outputs/aab_verify.txt
+            AAB_BYTES=$(stat -c%s "$aab")
+            AAB_MB=$((AAB_BYTES / 1024 / 1024))
+            echo "AAB size: ${AAB_MB} MB ($AAB_BYTES bytes)" | tee -a ci_outputs/aab_verify.txt
+            if [ "$AAB_MB" -gt 200 ]; then
+              echo "::error::AAB exceeds Google Play 200 MB base module limit (${AAB_MB} MB)."
+              exit 1
+            elif [ "$AAB_MB" -gt 150 ]; then
+              echo "::warning::AAB is approaching Google Play 200 MB base module limit (${AAB_MB} MB)."
+            fi
+          done
+
+          (cd ci_outputs && sha256sum *.apk *.aab > SHA256SUMS.txt)
+          cat ci_outputs/SHA256SUMS.txt
+
+      - name: Upload APK, AAB, and verification reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: zip2apk-builder-apk-aab
+          path: ci_outputs/
+          if-no-files-found: error
+          retention-days: 30

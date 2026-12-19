@@ -159,13 +159,15 @@ class ApkInstallerManager(private val context: Context) {
             session.commit(sender)
             session.close()
             session = null
-        } catch (ex: Exception) {
+        } catch (t: Throwable) {
             runCatching { session?.abandon() }
             unregisterReceiverIfNeeded()
-            _installStatus.value = InstallStatus.Failed(
-                artifact.fileName,
-                ex.message ?: "Unable to start PackageInstaller session."
-            )
+            val reason = if (t is OutOfMemoryError) {
+                "Out of memory while preparing APK install session. Close background apps and retry."
+            } else {
+                t.message ?: "Unable to start PackageInstaller session."
+            }
+            _installStatus.value = InstallStatus.Failed(artifact.fileName, reason)
         }
     }
 

@@ -102,7 +102,9 @@ class OfflineDependencyResolver {
         val summary = if (isResolved) {
             "Verified ${resolved.size} offline Maven artifact(s) including transitive POM dependencies."
         } else {
-            "Missing ${missing.size} offline artifact(s) (direct/transitive): ${missing.take(5).joinToString(", ")}"
+            val preview = missing.take(10).joinToString(", ")
+            val more = if (missing.size > 10) " (+${missing.size - 10} more)" else ""
+            "Missing ${missing.size} artifact(s) not found in bundled offline m2repository: $preview$more"
         }
 
         return OfflineResolutionResult(
@@ -335,6 +337,37 @@ class OfflineDependencyResolver {
         projectRootDir: File,
         aarExtractDir: File
     ): InProcessDependencyBundle {
+        return try {
+            resolveForInProcessBuildInternal(projectInfo, m2RepositoryDir, projectRootDir, aarExtractDir)
+        } catch (t: Throwable) {
+            val msg = if (t is OutOfMemoryError) {
+                val rt = Runtime.getRuntime()
+                val usedMb = (rt.totalMemory() - rt.freeMemory()) / (1024L * 1024L)
+                val maxMb = rt.maxMemory() / (1024L * 1024L)
+                "Out of memory while resolving offline dependencies (heap ${usedMb} MB / ${maxMb} MB)."
+            } else {
+                "Dependency resolution error: ${t.message ?: t::class.java.simpleName}"
+            }
+            InProcessDependencyBundle(
+                isResolved = false,
+                resolvedCoordinates = emptyList(),
+                missingCoordinates = emptyList(),
+                unsupportedPlugins = emptyList(),
+                classpathJars = emptyList(),
+                aarResources = emptyList(),
+                aarAssetDirs = emptyList(),
+                aarJniDirs = emptyList(),
+                summary = msg
+            )
+        }
+    }
+
+    private fun resolveForInProcessBuildInternal(
+        projectInfo: DetectedProjectInfo,
+        m2RepositoryDir: File?,
+        projectRootDir: File,
+        aarExtractDir: File
+    ): InProcessDependencyBundle {
         val inProcessBlockingPlugins = setOf(
             "com.google.firebase.crashlytics",
             "com.google.firebase.firebase-perf"
@@ -407,7 +440,10 @@ class OfflineDependencyResolver {
                 } else null
                 val verDir = exactDir ?: findAnyVersionDir(m2RepositoryDir, parts[0], parts[1])
                 val pom = verDir?.listFiles()?.firstOrNull { it.extension == "pom" }
-                if (pom != null && pom.readText(Charsets.UTF_8).contains("<packaging>pom</packaging>")) {
+                val isBom = pom != null && runCatching {
+                    pom.readText(Charsets.UTF_8).contains("<packaging>pom</packaging>")
+                }.getOrDefault(false)
+                if (pom != null && isBom) {
                     parseBomManagedVersions(pom).forEach { (ga, v) -> bomVersions.putIfAbsent(ga, v) }
                 }
             }
@@ -463,13 +499,14 @@ class OfflineDependencyResolver {
             }
             if (aarFile != null) {
                 val safeDirName = "${group}_${artifact}_$ver".replace(Regex("[^A-Za-z0-9._-]"), "_")
-                extractAarToDir(aarFile, File(aarExtractDir, safeDirName))?.let { info ->
-                    classpathJars.addAll(info.jars)
-                    info.resource?.let { aarResources.add(it) }
-                    info.assetsDir?.let { aarAssetDirs.add(it) }
-                    info.jniDir?.let { aarJniDirs.add(it) }
+                val extracted = extractAarToDir(aarFile, File(aarExtractDir, safeDirName))
+                if (extracted != null) {
+                    classpathJars.addAll(extracted.jars)
+                    extracted.resource?.let { aarResources.add(it) }
+                    extracted.assetsDir?.let { aarAssetDirs.add(it) }
+                    extracted.jniDir?.let { aarJniDirs.add(it) }
+                    handledBinary = true
                 }
-                handledBinary = true
             }
 
             val moduleDeps = moduleFile?.let { parseModuleAndroidDependencies(it) }.orEmpty()
@@ -506,7 +543,9 @@ class OfflineDependencyResolver {
         val summary = if (ok) {
             "Resolved ${resolved.size} offline artifact(s), ${classpathJars.size} JAR(s), ${aarResources.size} AAR resource package(s)."
         } else {
-            "Missing ${missing.size} offline artifact(s): ${missing.take(5).joinToString(", ")}"
+            val preview = missing.take(10).joinToString(", ")
+            val more = if (missing.size > 10) " (+${missing.size - 10} more)" else ""
+            "Missing ${missing.size} artifact(s) not found in bundled offline m2repository: $preview$more"
         }
 
         return InProcessDependencyBundle(
@@ -553,7 +592,9 @@ class OfflineDependencyResolver {
                     }
                 }
                 doneMarker.writeText("ok")
-            }.onFailure {
+            }.onFailure { err ->
+                if (err is OutOfMemoryError) throw err
+                destDir.deleteRecursively()
                 return null
             }
         }

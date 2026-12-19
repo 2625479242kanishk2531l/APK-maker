@@ -41,6 +41,7 @@ data class SelectedZipInfo(
 data class BuildOptions(
     val buildDebugApk: Boolean = true,
     val buildReleaseApk: Boolean = true,
+    val buildReleaseAab: Boolean = true,
     val reuseSavedSigningKey: Boolean = true
 )
 
@@ -71,6 +72,7 @@ data class DetectedProjectInfo(
     val gradleWrapperVersion: String?,
     val agpVersion: String?,
     val kotlinPluginVersion: String?,
+    val jvmTarget: String? = null,
     val usesCompose: Boolean,
     val modules: List<String>,
     val declaredDependencies: List<String>,
@@ -155,7 +157,8 @@ data class ToolchainAssessment(
 
 enum class ArtifactVariant(val label: String) {
     DEBUG_APK("Debug APK"),
-    RELEASE_APK("Release APK")
+    RELEASE_APK("Release APK"),
+    RELEASE_AAB("Release AAB")
 }
 
 data class BuildArtifact(
@@ -176,12 +179,22 @@ data class BuildResult(
     val projectInfo: DetectedProjectInfo,
     val debugApk: BuildArtifact?,
     val releaseApk: BuildArtifact?,
+    val releaseAab: BuildArtifact? = null,
     val buildDurationMs: Long,
     val logLines: List<String>,
-    val outputFolderPath: String? = null
+    val outputFolderPath: String? = null,
+    val logFilePath: String? = null,
+    val releaseDexFallbackWarning: String? = null,
+    val aabWarning: String? = null
 ) {
     val primaryApk: BuildArtifact?
         get() = releaseApk ?: debugApk
+
+    val primaryArtifact: BuildArtifact?
+        get() = releaseApk ?: debugApk ?: releaseAab
+
+    val hasAnyOutput: Boolean
+        get() = debugApk != null || releaseApk != null || releaseAab != null
 }
 
 sealed interface InstallStatus {
@@ -213,7 +226,8 @@ sealed interface BuildStatusState {
     data class Failed(
         val stage: BuildStage,
         val headline: String,
-        val errorMessage: String
+        val errorMessage: String,
+        val logFilePath: String? = null
     ) : BuildStatusState
 
     data class Succeeded(

@@ -30,7 +30,8 @@ class LocalSigningKeyManager {
         val alias: String,
         val privateKey: PrivateKey,
         val certificate: X509Certificate,
-        val sha256Fingerprint: String
+        val sha256Fingerprint: String,
+        val reusedExisting: Boolean = false
     )
 
     fun ensureLocalUploadJks(
@@ -43,26 +44,17 @@ class LocalSigningKeyManager {
         val configFile = File(parentDir, "${keystoreFile.nameWithoutExtension}_config.properties")
         val password = loadOrCreateStorePassword(configFile)
 
-        val ks = KeyStore.getInstance("PKCS12")
         if (!forceRegenerate && keystoreFile.isFile && keystoreFile.length() > 0L) {
-            try {
-                keystoreFile.inputStream().use { ks.load(it, password) }
-                val key = ks.getKey(alias, password) as? PrivateKey
-                val cert = ks.getCertificate(alias) as? X509Certificate
-                if (key != null && cert != null) {
-                    return LocalSigningIdentity(
-                        keystoreFile = keystoreFile,
-                        alias = alias,
-                        privateKey = key,
-                        certificate = cert,
-                        sha256Fingerprint = sha256Hex(cert.encoded)
-                    )
-                }
-            } catch (_: Exception) {
-                // Regenerate corrupted keystore
+            val loaded = loadExistingKeystoreIdentity(keystoreFile, alias, password)
+            if (loaded != null) {
+                return loaded
             }
+            // Keep a backup of the unreadable file instead of silently erasing user identity
+            val backupFile = File(parentDir, "${keystoreFile.name}.corrupt_${System.currentTimeMillis()}")
+            runCatching { keystoreFile.copyTo(backupFile, overwrite = true) }
         }
 
+        val ks = KeyStore.getInstance("PKCS12")
         val keyPairGenerator = KeyPairGenerator.getInstance("RSA")
         keyPairGenerator.initialize(2048)
         val keyPair = keyPairGenerator.generateKeyPair()
@@ -70,15 +62,52 @@ class LocalSigningKeyManager {
 
         ks.load(null, password)
         ks.setKeyEntry(alias, keyPair.private, password, arrayOf(cert))
-        keystoreFile.outputStream().use { ks.store(it, password) }
+
+        val tempFile = File(parentDir, "${keystoreFile.name}.tmp_${System.nanoTime()}")
+        tempFile.outputStream().use { ks.store(it, password) }
+        if (!tempFile.renameTo(keystoreFile)) {
+            tempFile.copyTo(keystoreFile, overwrite = true)
+            tempFile.delete()
+        }
 
         return LocalSigningIdentity(
             keystoreFile = keystoreFile,
             alias = alias,
             privateKey = keyPair.private,
             certificate = cert,
-            sha256Fingerprint = sha256Hex(cert.encoded)
+            sha256Fingerprint = sha256Hex(cert.encoded),
+            reusedExisting = false
         )
+    }
+
+    private fun loadExistingKeystoreIdentity(
+        keystoreFile: File,
+        alias: String,
+        password: CharArray
+    ): LocalSigningIdentity? {
+        for (storeType in listOf("PKCS12", "JKS")) {
+            val loaded = runCatching {
+                val ks = KeyStore.getInstance(storeType)
+                keystoreFile.inputStream().use { ks.load(it, password) }
+                val effectiveAlias = if (ks.containsAlias(alias)) {
+                    alias
+                } else {
+                    ks.aliases().toList().firstOrNull { ks.isKeyEntry(it) } ?: return@runCatching null
+                }
+                val key = ks.getKey(effectiveAlias, password) as? PrivateKey ?: return@runCatching null
+                val cert = ks.getCertificate(effectiveAlias) as? X509Certificate ?: return@runCatching null
+                LocalSigningIdentity(
+                    keystoreFile = keystoreFile,
+                    alias = effectiveAlias,
+                    privateKey = key,
+                    certificate = cert,
+                    sha256Fingerprint = sha256Hex(cert.encoded),
+                    reusedExisting = true
+                )
+            }.getOrNull()
+            if (loaded != null) return loaded
+        }
+        return null
     }
 
     private fun loadOrCreateStorePassword(configFile: File): CharArray {
@@ -95,7 +124,12 @@ class LocalSigningKeyManager {
         val random = SecureRandom()
         val generated = CharArray(24) { alphabet[random.nextInt(alphabet.length)] }
         props.setProperty("store_secret", String(generated))
-        configFile.outputStream().use { props.store(it, "App-private local JKS configuration") }
+        val tmpCfg = File(configFile.parentFile ?: File("."), "${configFile.name}.tmp_${System.nanoTime()}")
+        tmpCfg.outputStream().use { props.store(it, "App-private local JKS configuration") }
+        if (!tmpCfg.renameTo(configFile)) {
+            tmpCfg.copyTo(configFile, overwrite = true)
+            tmpCfg.delete()
+        }
         return generated
     }
 

@@ -468,11 +468,15 @@ class LocalToolchainManager(
             }
         }
 
-        val architecturalNotes = listOf(
-            "In-Process Compiler Engine: Kotlin (K2JVMCompiler 2.4.21), Java (Eclipse ECJ 3.33.0), D8 DEX (9.6.1), and AOSP apksig (9.1.1) execute directly inside the app JVM.",
-            "SELinux W^X Compliant Native Tools: Static Android Bionic aapt2 & zipalign (${natLibDir?.absolutePath ?: "nativeLibraryDir"}) execute cleanly from APK native library storage without writing executables into filesDir.",
-            "Strict Atomic Pack Verification: Local offline SDK (android.jar) and m2repository are unpacked from bundled assets or validated via manifest.json SHA-256."
-        )
+        val has64BitAbi = device.supportedAbis.any { it == "arm64-v8a" || it == "x86_64" }
+        val architecturalNotes = buildList {
+            add("In-Process Compiler Engine: Kotlin (K2JVMCompiler 2.4.21), Java (Eclipse ECJ 3.33.0), D8 DEX (9.6.1), and AOSP apksig (9.1.1) execute directly inside the app JVM.")
+            add("SELinux W^X Compliant Native Tools: Static Android Bionic aapt2 & zipalign (${natLibDir?.absolutePath ?: "nativeLibraryDir"}) execute cleanly from APK native library storage without writing executables into filesDir.")
+            add("Strict Atomic Pack Verification: Local offline SDK (android.jar) and m2repository are unpacked from bundled assets or validated via manifest.json SHA-256.")
+            if (!has64BitAbi) {
+                add("WARNING (32-bit Device): Bundled native aapt2/zipalign binaries only ship for 64-bit ABIs (arm64-v8a, x86_64); this device reports [${device.supportedAbis.joinToString()}] and native resource compilation is unsupported.")
+            }
+        }
 
         return ToolchainAssessment(
             device = device,

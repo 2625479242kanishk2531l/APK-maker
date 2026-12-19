@@ -101,7 +101,7 @@ fun ResultScreen(
                     .padding(horizontal = 20.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                if (buildResult == null || buildResult.primaryApk == null) {
+                if (buildResult == null || !buildResult.hasAnyOutput) {
                     Card(
                         shape = MaterialTheme.shapes.large,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
@@ -135,7 +135,8 @@ fun ResultScreen(
                     return@Column
                 }
 
-                val primaryApk = buildResult.primaryApk!!
+                val primaryArtifact = buildResult.primaryArtifact!!
+                val primaryApk = buildResult.primaryApk
 
                 Surface(
                     shape = MaterialTheme.shapes.large,
@@ -193,12 +194,12 @@ fun ResultScreen(
                             )
                             Column {
                                 Text(
-                                    text = primaryApk.fileName,
+                                    text = primaryArtifact.fileName,
                                     style = MaterialTheme.typography.titleMedium,
                                     modifier = Modifier.testTag("result_apk_filename")
                                 )
                                 Text(
-                                    text = "Size: ${formatBytes(primaryApk.sizeBytes)}",
+                                    text = "Size: ${formatBytes(primaryArtifact.sizeBytes)}",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.secondary,
                                     modifier = Modifier.testTag("result_apk_size")
@@ -219,16 +220,20 @@ fun ResultScreen(
                                 modifier = Modifier.size(16.dp)
                             )
                             Text(
-                                text = primaryApk.signatureScheme ?: if (primaryApk.isSigned) "Signed APK" else "Unsigned APK",
+                                text = primaryArtifact.signatureScheme ?: if (primaryArtifact.isSigned) {
+                                    "Signed ${primaryArtifact.variant.label}"
+                                } else {
+                                    "Unsigned ${primaryArtifact.variant.label}"
+                                },
                                 style = MaterialTheme.typography.bodySmall
                             )
                         }
                         Text(
-                            text = "Artifact SHA-256: ${primaryApk.sha256}",
+                            text = "Artifact SHA-256: ${primaryArtifact.sha256}",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        primaryApk.signerSha256?.let { certSha ->
+                        primaryArtifact.signerSha256?.let { certSha ->
                             Text(
                                 text = "Signer Cert SHA-256: $certSha",
                                 style = MaterialTheme.typography.labelSmall,
@@ -242,12 +247,51 @@ fun ResultScreen(
                                 color = MaterialTheme.colorScheme.primary
                             )
                         }
+                        buildResult.logFilePath?.let { logPath ->
+                            Text(
+                                text = "Build Log: $logPath",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        buildResult.releaseDexFallbackWarning?.let { warn ->
+                            Surface(
+                                shape = MaterialTheme.shapes.small,
+                                color = semantic.warningContainer.copy(alpha = 0.45f),
+                                border = BorderStroke(1.dp, semantic.warning.copy(alpha = 0.65f))
+                            ) {
+                                Text(
+                                    text = warn,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = semantic.warning,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(10.dp)
+                                )
+                            }
+                        }
+                        buildResult.aabWarning?.let { warn ->
+                            Surface(
+                                shape = MaterialTheme.shapes.small,
+                                color = semantic.warningContainer.copy(alpha = 0.45f),
+                                border = BorderStroke(1.dp, semantic.warning.copy(alpha = 0.65f))
+                            ) {
+                                Text(
+                                    text = warn,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = semantic.warning,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(10.dp)
+                                )
+                            }
+                        }
                     }
                 }
 
                 Button(
-                    onClick = { onInstallApk(primaryApk) },
-                    enabled = primaryApk.isSigned && primaryApk.signatureVerified,
+                    onClick = { if (primaryApk != null) onInstallApk(primaryApk) },
+                    enabled = primaryApk != null && primaryApk.isSigned && primaryApk.signatureVerified,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(52.dp)
@@ -262,6 +306,14 @@ fun ResultScreen(
                     Text(stringResource(R.string.install_apk))
                 }
 
+                if (primaryApk == null) {
+                    Text(
+                        text = stringResource(R.string.aab_cannot_install_directly),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
                 if (installStatus !is InstallStatus.Idle) {
                     InstallStatusCard(
                         installStatus = installStatus,
@@ -271,20 +323,22 @@ fun ResultScreen(
                     )
                 }
 
-                Button(
-                    onClick = { onDownloadArtifact(primaryApk) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp)
-                        .testTag("download_apk_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Download,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(R.string.download_apk))
+                if (primaryApk != null) {
+                    Button(
+                        onClick = { onDownloadArtifact(primaryApk) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp)
+                            .testTag("download_apk_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Download,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(stringResource(R.string.download_apk))
+                    }
                 }
 
                 buildResult.debugApk?.let { debug ->
@@ -323,6 +377,39 @@ fun ResultScreen(
                     }
                 }
 
+                buildResult.releaseAab?.let { aab ->
+                    OutlinedButton(
+                        onClick = { onDownloadArtifact(aab) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("download_release_aab_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Download,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("${stringResource(R.string.download_release_aab)} (${formatBytes(aab.sizeBytes)})")
+                    }
+                    OutlinedButton(
+                        onClick = { onShareArtifact(aab) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("share_release_aab_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Share,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("${stringResource(R.string.share_release_aab)} (${aab.fileName})")
+                    }
+                }
+
                 Button(
                     onClick = { onDownloadOutputsZip(buildResult) },
                     modifier = Modifier
@@ -343,20 +430,22 @@ fun ResultScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    OutlinedButton(
-                        onClick = { onShareArtifact(primaryApk) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .testTag("share_apk_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Share,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(stringResource(R.string.share_apk))
+                    if (primaryApk != null) {
+                        OutlinedButton(
+                            onClick = { onShareArtifact(primaryApk) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("share_apk_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Share,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(stringResource(R.string.share_apk))
+                        }
                     }
 
                     OutlinedButton(

@@ -139,6 +139,7 @@ class AndroidProjectAnalyzer {
             "kotlin",
             "org.jetbrains.kotlin.android"
         )
+        val jvmTarget = extractJvmTarget(appBuildText, rootBuildText)
 
         val usesCompose = Regex("""\bcompose\s*=\s*true\b""").containsMatchIn(appBuildText) ||
             appBuildText.contains("kotlin.compose") ||
@@ -193,6 +194,7 @@ class AndroidProjectAnalyzer {
             gradleWrapperVersion = gradleWrapperVersion,
             agpVersion = agpVersion,
             kotlinPluginVersion = kotlinPluginVersion,
+            jvmTarget = jvmTarget,
             usesCompose = usesCompose,
             modules = modules,
             declaredDependencies = dependencies,
@@ -318,6 +320,38 @@ class AndroidProjectAnalyzer {
 
         val pluginRegex = Regex("""id\s*\(\s*["']$pluginId["']\s*\)\s*version\s*["']([^"']+)["']""")
         return pluginRegex.find(rootBuildText)?.groupValues?.getOrNull(1)
+    }
+
+    internal fun extractJvmTarget(appBuildText: String, rootBuildText: String = ""): String? {
+        val combined = stripComments(appBuildText + "\n" + rootBuildText)
+
+        // kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } } or JvmTarget.JVM_1_8
+        Regex("""JvmTarget\.JVM_(1_8|8|11|17|21)\b""").find(combined)?.groupValues?.getOrNull(1)?.let {
+            return normalizeJvmVersion(it)
+        }
+        // kotlinOptions { jvmTarget = "17" } or jvmTarget = '1.8'
+        Regex("""\bjvmTarget\s*(?:=\s*|\(\s*|\s+)["']?(1\.8|8|11|17|21)["']?""").find(combined)?.groupValues?.getOrNull(1)?.let {
+            return normalizeJvmVersion(it)
+        }
+        // kotlin { jvmToolchain(17) }
+        Regex("""\bjvmToolchain\s*\(\s*(8|11|17|21)\s*\)""").find(combined)?.groupValues?.getOrNull(1)?.let {
+            return normalizeJvmVersion(it)
+        }
+        // compileOptions { targetCompatibility / sourceCompatibility = JavaVersion.VERSION_17 }
+        Regex("""\b(?:targetCompatibility|sourceCompatibility)\s*(?:=\s*|\s+)(?:JavaVersion\.VERSION_(1_8|8|11|17|21)|["']?(1\.8|8|11|17|21)["']?)""")
+            .find(combined)?.let { m ->
+                val raw = m.groupValues[1].ifBlank { m.groupValues[2] }
+                if (raw.isNotBlank()) return normalizeJvmVersion(raw)
+            }
+        return null
+    }
+
+    private fun normalizeJvmVersion(raw: String): String = when (raw.trim()) {
+        "1_8", "1.8", "8" -> "1.8"
+        "11" -> "11"
+        "17" -> "17"
+        "21" -> "21"
+        else -> "11"
     }
 
     private fun stripComments(text: String): String {

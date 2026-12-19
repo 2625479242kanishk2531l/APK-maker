@@ -954,8 +954,13 @@ class Zip2ApkEngineRobolectricTest {
             assertTrue(verifier.verifyApk(releaseFile).isValid)
             assertTrue(signer.verifySignedApk(releaseFile).verified)
 
+            assertNotNull("Expected Release AAB", result.releaseAab)
+            val aabFile = File(result.releaseAab!!.filePath)
+            assertTrue(aabFile.isFile && aabFile.length() > 10_000L)
+            assertTrue(verifier.verifyAab(aabFile).isValid)
+
             val outDir = File(result.outputFolderPath!!)
-            assertTrue(outDir.listFiles()?.none { it.name.endsWith(".aab") } == true)
+            assertTrue(outDir.listFiles()?.any { it.name.endsWith("-release-signed.aab") } == true)
 
             ResultBundlePackager().createOutputsFolderZip(result, outZip)
             assertTrue(outZip.isFile && outZip.length() > 20_000L)
@@ -1029,13 +1034,18 @@ class Zip2ApkEngineRobolectricTest {
             assertTrue(signer.verifySignedApk(debugFile).verified)
             assertTrue(verifier.verifyApk(relFile).isValid)
             assertTrue(signer.verifySignedApk(relFile).verified)
+            assertNotNull("Expected Release AAB", result.releaseAab)
+            val aabFile = File(result.releaseAab!!.filePath)
+            assertTrue(aabFile.isFile && aabFile.length() > 10_000L)
+            val aabCheck = verifier.verifyAab(aabFile)
+            assertTrue("Expected valid AAB: ${aabCheck.reason}", aabCheck.isValid)
             assertTrue("Expected signed Debug APK log", logs.contains("Signed & verified Debug APK:"))
             assertTrue("Expected signed Release APK log", logs.contains("Signed & verified Release APK:"))
+            assertTrue("Expected signed Release AAB log", logs.contains("Signed & verified AAB bundle:"))
             assertTrue("Expected output folder log", logs.contains("Saved signed APKs inside folder:"))
-            assertFalse("No AAB should be generated", logs.contains("Verified AAB bundle"))
 
             val folderFiles = File(result.outputFolderPath!!).listFiles().orEmpty()
-            assertTrue(folderFiles.none { it.name.endsWith(".aab") })
+            assertTrue("Expected signed .aab in output folder", folderFiles.any { it.name.endsWith("-release-signed.aab") })
 
             if (System.getProperty("zip2apk.exportSample") == "true") {
                 val outDir = listOf(
@@ -1045,7 +1055,7 @@ class Zip2ApkEngineRobolectricTest {
                 outDir.mkdirs()
                 debugFile.copyTo(File(outDir, "SampleKotlinApp-debug-signed.apk"), overwrite = true)
                 relFile.copyTo(File(outDir, "SampleKotlinApp-release-signed.apk"), overwrite = true)
-                File(outDir, "SampleKotlinApp-release.aab").delete()
+                aabFile.copyTo(File(outDir, "SampleKotlinApp-release-signed.aab"), overwrite = true)
                 File(outDir, "gradle_sample_build.log").writeText(logs)
             }
         } finally {

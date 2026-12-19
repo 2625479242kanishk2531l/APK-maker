@@ -263,12 +263,17 @@ class SecureZipProcessor(
                 "Corrupted ZIP archive: ${zipEx.message ?: "malformed entry"}",
                 zipEx
             )
-        } catch (ex: Exception) {
+        } catch (t: Throwable) {
             destinationDir.deleteRecursively()
-            throw ZipSecurityException.InvalidArchive(
-                "Failed to extract ZIP archive: ${ex.message ?: "I/O error"}",
-                ex
-            )
+            val detail = if (t is OutOfMemoryError) {
+                val rt = Runtime.getRuntime()
+                val usedMb = (rt.totalMemory() - rt.freeMemory()) / (1024L * 1024L)
+                val maxMb = rt.maxMemory() / (1024L * 1024L)
+                "Out of memory while extracting ZIP (heap ${usedMb} MB / ${maxMb} MB). Close background apps and retry."
+            } else {
+                "Failed to extract ZIP archive: ${t.message ?: t::class.java.simpleName}"
+            }
+            throw ZipSecurityException.InvalidArchive(detail, t)
         }
 
         if (fileCount == 0) {
@@ -307,11 +312,16 @@ class SecureZipProcessor(
             }
         } catch (sec: ZipSecurityException) {
             throw sec
-        } catch (ex: Exception) {
-            throw ZipSecurityException.InvalidArchive(
-                "Corrupted or incomplete ZIP stream: ${ex.message ?: "invalid archive"}",
-                ex
-            )
+        } catch (t: Throwable) {
+            val detail = if (t is OutOfMemoryError) {
+                val rt = Runtime.getRuntime()
+                val usedMb = (rt.totalMemory() - rt.freeMemory()) / (1024L * 1024L)
+                val maxMb = rt.maxMemory() / (1024L * 1024L)
+                "Out of memory while validating ZIP (heap ${usedMb} MB / ${maxMb} MB). Close background apps and retry."
+            } else {
+                "Corrupted or incomplete ZIP stream: ${t.message ?: t::class.java.simpleName}"
+            }
+            throw ZipSecurityException.InvalidArchive(detail, t)
         }
 
         if (count == 0) {

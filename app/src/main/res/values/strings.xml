@@ -15,7 +15,9 @@
     <string name="download_apk">Download APK</string>
     <string name="download_debug_apk">Download Debug APK</string>
     <string name="download_release_apk">Download Release APK</string>
-    <string name="download_outputs_zip">Download APK Folder (.zip)</string>
+    <string name="download_release_aab">Download Release AAB</string>
+    <string name="share_release_aab">Share AAB</string>
+    <string name="download_outputs_zip">Download All Outputs (.zip)</string>
     <string name="share_outputs_zip">Share Folder ZIP</string>
     <string name="install_apk">Install APK</string>
     <string name="open_install_settings">Allow Install Unknown Apps</string>
@@ -32,5 +34,12 @@
     <string name="status_idle_message">Select an Android Kotlin, Java, or Gradle project ZIP to validate, inspect, and build locally.</string>
     <string name="error_invalid_zip">The selected file is not a valid or readable ZIP archive.</string>
     <string name="error_zip_slip">Blocked unsafe archive entry attempting path traversal.</string>
+    <string name="build_options_title">Build Outputs &amp; Signing</string>
+    <string name="option_debug_apk">Debug APK</string>
+    <string name="option_release_apk">Release APK</string>
+    <string name="option_release_aab">Release AAB</string>
+    <string name="option_reuse_keystore">Reuse Keystore</string>
+    <string name="build_options_hint">Keep at least one output format selected. Reuse Keystore preserves app updates.</string>
+    <string name="aab_cannot_install_directly">AAB cannot be installed directly on device. Enable Debug/Release APK to install, or upload AAB to Play Console.</string>
     <string name="error_unsupported_web_zip">Web/HTML project detected. ZIP2APK Builder compiles Android Kotlin/Java Gradle projects only—Web-to-APK packaging is disabled.</string>
 </resources>

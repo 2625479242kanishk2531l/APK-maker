@@ -271,7 +271,11 @@ class Zip2ApkViewModel(application: Application) : AndroidViewModel(application)
             "${context.packageName}.fileprovider",
             file
         )
-        val mime = "application/vnd.android.package-archive"
+        val mime = if (artifact.variant == com.example.model.ArtifactVariant.RELEASE_AAB) {
+            "application/octet-stream"
+        } else {
+            "application/vnd.android.package-archive"
+        }
         return Intent(Intent.ACTION_SEND).apply {
             type = mime
             putExtra(Intent.EXTRA_STREAM, uri)

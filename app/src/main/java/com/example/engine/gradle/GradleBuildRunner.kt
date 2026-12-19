@@ -145,11 +145,17 @@ class GradleBuildRunner(
 
             val exitCode = process.exitValue()
             if (exitCode != 0) {
-                val errLine = capturedLines.lastOrNull {
+                val failureIdx = capturedLines.indexOfFirst {
                     it.contains("FAILURE:", ignoreCase = true) ||
-                        it.contains("error:", ignoreCase = true) ||
                         it.contains("What went wrong", ignoreCase = true)
-                } ?: capturedLines.takeLast(8).joinToString("\n")
+                }
+                val errLine = when {
+                    failureIdx >= 0 -> capturedLines.drop(failureIdx).take(20).joinToString("\n")
+                    else -> capturedLines.firstOrNull {
+                        it.contains("error:", ignoreCase = true) ||
+                            it.startsWith("e: ")
+                    } ?: capturedLines.takeLast(12).joinToString("\n")
+                }
                 return GradleExecutionResult(
                     success = false,
                     exitCode = exitCode,
@@ -177,15 +183,23 @@ class GradleBuildRunner(
         } catch (ce: kotlinx.coroutines.CancellationException) {
             process?.destroyForcibly()
             throw ce
-        } catch (ex: Exception) {
+        } catch (t: Throwable) {
             process?.destroyForcibly()
+            val errorMsg = if (t is OutOfMemoryError) {
+                val rt = Runtime.getRuntime()
+                val usedMb = (rt.totalMemory() - rt.freeMemory()) / (1024L * 1024L)
+                val maxMb = rt.maxMemory() / (1024L * 1024L)
+                "Out of memory while running Gradle build (heap ${usedMb} MB / ${maxMb} MB)."
+            } else {
+                "Failed to invoke Gradle process: ${t.message ?: t::class.java.simpleName}"
+            }
             GradleExecutionResult(
                 success = false,
                 exitCode = -1,
                 debugApkFile = null,
                 releaseApkFile = null,
                 missingDependencyDetail = missingDep,
-                errorSummary = "Failed to invoke Gradle process: ${ex.message}",
+                errorSummary = errorMsg,
                 outputLines = capturedLines
             )
         }

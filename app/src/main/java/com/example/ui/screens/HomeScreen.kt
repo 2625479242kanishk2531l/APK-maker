@@ -47,6 +47,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -77,6 +78,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.engine.build.formatBytes
+import com.example.model.BuildOptions
 import com.example.model.BuildStatusState
 import com.example.model.DetectedProjectInfo
 import com.example.model.SelectedZipInfo
@@ -95,6 +97,7 @@ fun HomeScreen(
     onOpenResultClick: () -> Unit,
     onOpenDiagnosticsClick: () -> Unit,
     onSnackbarDismissed: () -> Unit,
+    onUpdateBuildOptions: ((BuildOptions) -> BuildOptions) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -135,6 +138,12 @@ fun HomeScreen(
                     isBuilding = uiState.isBuilding,
                     onSelectZipClick = onSelectZipClick,
                     onClearZipClick = onClearZipClick
+                )
+
+                BuildOptionsCard(
+                    options = uiState.buildOptions,
+                    enabled = !uiState.isBuilding,
+                    onUpdateBuildOptions = onUpdateBuildOptions
                 )
 
                 StartApkButton(
@@ -359,6 +368,92 @@ private fun ZipSelectionCard(
                     }
                 )
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun BuildOptionsCard(
+    options: BuildOptions,
+    enabled: Boolean,
+    onUpdateBuildOptions: ((BuildOptions) -> BuildOptions) -> Unit
+) {
+    val selectedOutputCount = listOf(
+        options.buildDebugApk,
+        options.buildReleaseApk,
+        options.buildReleaseAab
+    ).count { it }
+
+    Card(
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.testTag("build_options_card")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.build_options_title),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                FilterChip(
+                    selected = options.buildDebugApk,
+                    onClick = {
+                        if (!options.buildDebugApk || selectedOutputCount > 1) {
+                            onUpdateBuildOptions { it.copy(buildDebugApk = !it.buildDebugApk) }
+                        }
+                    },
+                    enabled = enabled,
+                    label = { Text(stringResource(R.string.option_debug_apk)) },
+                    modifier = Modifier.testTag("option_debug_apk")
+                )
+                FilterChip(
+                    selected = options.buildReleaseApk,
+                    onClick = {
+                        if (!options.buildReleaseApk || selectedOutputCount > 1) {
+                            onUpdateBuildOptions { it.copy(buildReleaseApk = !it.buildReleaseApk) }
+                        }
+                    },
+                    enabled = enabled,
+                    label = { Text(stringResource(R.string.option_release_apk)) },
+                    modifier = Modifier.testTag("option_release_apk")
+                )
+                FilterChip(
+                    selected = options.buildReleaseAab,
+                    onClick = {
+                        if (!options.buildReleaseAab || selectedOutputCount > 1) {
+                            onUpdateBuildOptions { it.copy(buildReleaseAab = !it.buildReleaseAab) }
+                        }
+                    },
+                    enabled = enabled,
+                    label = { Text(stringResource(R.string.option_release_aab)) },
+                    modifier = Modifier.testTag("option_release_aab")
+                )
+                FilterChip(
+                    selected = options.reuseSavedSigningKey,
+                    onClick = {
+                        onUpdateBuildOptions { it.copy(reuseSavedSigningKey = !it.reuseSavedSigningKey) }
+                    },
+                    enabled = enabled,
+                    label = { Text(stringResource(R.string.option_reuse_keystore)) },
+                    modifier = Modifier.testTag("option_reuse_keystore")
+                )
+            }
+            Text(
+                text = stringResource(R.string.build_options_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }
@@ -598,6 +693,12 @@ private fun BuildStatusSection(
     val semantic = LocalSemanticColors.current
     var showLogs by remember { mutableStateOf(false) }
 
+    LaunchedEffect(statusState) {
+        if (statusState is BuildStatusState.Failed) {
+            showLogs = true
+        }
+    }
+
     val (borderColor, containerColor) = when (statusState) {
         is BuildStatusState.Idle -> MaterialTheme.colorScheme.outlineVariant to MaterialTheme.colorScheme.surface
         is BuildStatusState.Running -> MaterialTheme.colorScheme.secondary.copy(alpha = 0.6f) to MaterialTheme.colorScheme.surface
@@ -713,18 +814,55 @@ private fun BuildStatusSection(
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.error
                     )
-                    Text(
-                        text = statusState.errorMessage,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
+                    Surface(
+                        shape = MaterialTheme.shapes.small,
+                        color = semantic.terminalSurface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.45f))
+                    ) {
+                        Text(
+                            text = statusState.errorMessage,
+                            fontFamily = JetBrainsMonoFamily,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(10.dp)
+                        )
+                    }
+                    statusState.logFilePath?.let { path ->
+                        Text(
+                            text = "Full log saved: $path",
+                            fontFamily = JetBrainsMonoFamily,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
                 is BuildStatusState.Succeeded -> {
+                    val outputLabels = buildList {
+                        if (statusState.result.debugApk != null) add("Debug APK")
+                        if (statusState.result.releaseApk != null) add("Release APK")
+                        if (statusState.result.releaseAab != null) add("Release AAB")
+                    }.joinToString(", ")
                     Text(
-                        text = "APK built and signed locally on-device.",
+                        text = "Built and signed offline on-device: $outputLabels.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = semantic.success
                     )
+                    statusState.result.releaseDexFallbackWarning?.let { warn ->
+                        Text(
+                            text = "Warning: $warn",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = semantic.warning
+                        )
+                    }
+                    statusState.result.aabWarning?.let { warn ->
+                        Text(
+                            text = "AAB Warning: $warn",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = semantic.warning
+                        )
+                    }
                 }
             }
 
@@ -753,6 +891,7 @@ private fun BuildStatusSection(
             }
 
             AnimatedVisibility(visible = showLogs && logs.isNotEmpty()) {
+                val previewLogs = logs.takeLast(120)
                 Surface(
                     shape = MaterialTheme.shapes.small,
                     color = semantic.terminalSurface,
@@ -764,12 +903,26 @@ private fun BuildStatusSection(
                             .padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        logs.takeLast(14).forEach { line ->
+                        if (logs.size > previewLogs.size) {
+                            Text(
+                                text = "Showing last ${previewLogs.size} of ${logs.size} lines (full log saved to file)",
+                                fontFamily = JetBrainsMonoFamily,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        previewLogs.forEach { line ->
                             Text(
                                 text = line,
                                 fontFamily = JetBrainsMonoFamily,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = when {
+                                    line.contains("ERROR", ignoreCase = true) || line.contains("[CRASH]") ->
+                                        MaterialTheme.colorScheme.error
+                                    line.contains("WARN", ignoreCase = true) ->
+                                        semantic.warning
+                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                }
                             )
                         }
                     }
@@ -833,8 +986,8 @@ private fun ResultSummarySection(
                 )
             }
 
-            if (result != null && result.primaryApk != null) {
-                val apk = result.primaryApk!!
+            if (result != null && result.hasAnyOutput) {
+                val primary = result.primaryArtifact!!
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -847,12 +1000,18 @@ private fun ResultSummarySection(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = apk.fileName,
+                            text = primary.fileName,
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
-                            text = "${formatBytes(apk.sizeBytes)} • ${if (apk.isSigned) "Signed" else "Unsigned"}",
+                            text = buildString {
+                                append(formatBytes(primary.sizeBytes))
+                                append(" • ")
+                                append(if (primary.isSigned) "Signed" else "Unsigned")
+                                val count = listOfNotNull(result.debugApk, result.releaseApk, result.releaseAab).size
+                                if (count > 1) append(" • $count outputs ready")
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
